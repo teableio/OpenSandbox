@@ -2,7 +2,9 @@ name: Server Tests
 
 on:
   pull_request:
-    branches: [ main ]
+    # Fork: teable is the working branch, and server/ holds nearly all of the
+    # fork's own code, so pull requests into teable run this suite too.
+    branches: [ main, teable ]
 
 permissions:
   contents: read
