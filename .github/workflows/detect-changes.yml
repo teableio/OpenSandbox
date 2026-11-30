@@ -35,6 +35,16 @@ jobs:
               return;
             }
 
+            // Fork: every pull request into teable runs the suite. The path
+            // scopes below assume the per-area workflows cover the rest, but
+            // those only watch main, so a server-only or ingress-only change
+            // would otherwise merge into teable with nothing run against it.
+            if (context.payload.pull_request.base.ref === "teable") {
+              core.info(`Running ${process.env.AREA} tests for a pull request into teable.`);
+              core.setOutput("relevant", "true");
+              return;
+            }
+
             const files = await github.paginate(github.rest.pulls.listFiles, {
               owner: context.repo.owner,
               repo: context.repo.repo,

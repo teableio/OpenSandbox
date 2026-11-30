@@ -7,10 +7,11 @@ permissions:
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "0 20 * * *"
+  # Fork: no nightly schedule. The teable branch changes about once a month, so
+  # a nightly run re-tests identical code. Pull requests into teable run the
+  # suite instead (detect-changes.yml treats every one of them as relevant).
   pull_request:
-    branches: [ main ]
+    branches: [ main, teable ]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
