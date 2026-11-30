@@ -35,6 +35,21 @@ jobs:
               return;
             }
 
+            // Fork: every pull request into teable runs the Kubernetes mini E2E.
+            // Its path scope below assumes the per-area workflows cover the
+            // rest, but of those only server-test.yml also watches teable, so
+            // an ingress-only or execd-only change would otherwise merge into
+            // teable with nothing run against it. Other areas keep their path
+            // scopes.
+            if (
+              process.env.AREA === "kubernetes-mini-e2e" &&
+              context.payload.pull_request.base.ref === "teable"
+            ) {
+              core.info(`Running ${process.env.AREA} tests for a pull request into teable.`);
+              core.setOutput("relevant", "true");
+              return;
+            }
+
             const files = await github.paginate(github.rest.pulls.listFiles, {
               owner: context.repo.owner,
               repo: context.repo.repo,
