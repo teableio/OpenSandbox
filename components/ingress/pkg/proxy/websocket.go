@@ -151,7 +151,7 @@ func (w *webSocketProxy) handleBackendDialError(rw http.ResponseWriter, r *http.
 			w.errorObserver(dialErr)
 		}
 	}
-	Logger.With(slogger.Field{Key: "error", Value: dialErr}).Errorf("WebSocketProxy: couldn't dial to remote backend")
+	Logger.With(slogger.Field{Key: "error", Value: withoutQuery(dialErr.Error())}).Errorf("WebSocketProxy: couldn't dial to remote backend")
 	if backendResp != nil {
 		if copyErr := copyResponse(rw, backendResp); copyErr != nil {
 			Logger.With(slogger.Field{Key: "error", Value: copyErr}).Errorf("WebSocketProxy: couldn't relay backend handshake response")

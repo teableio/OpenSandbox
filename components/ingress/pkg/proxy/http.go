@@ -19,6 +19,7 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"net/url"
+	"strings"
 
 	slogger "github.com/alibaba/opensandbox/internal/logger"
 )
@@ -27,6 +28,12 @@ type httpProxy struct {
 	responseObservers []func(*http.Response)
 	errorObserver     func(error)
 	transport         http.RoundTripper
+}
+
+// Query strings may contain file access tokens. Strip them only in log fields.
+func withoutQuery(value string) string {
+	path, _, _ := strings.Cut(value, "?")
+	return path
 }
 
 func (hp *httpProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -60,8 +67,8 @@ func (hp *httpProxy) newReverseProxy(targetURL *url.URL) *httputil.ReverseProxy 
 	// Avoid writing an error body into an already-streaming response.
 	proxy.ErrorHandler = func(rw http.ResponseWriter, req *http.Request, err error) {
 		Logger.With(
-			slogger.Field{Key: "error", Value: fmt.Sprintf("%v", err)},
-			slogger.Field{Key: "uri", Value: req.RequestURI},
+			slogger.Field{Key: "error", Value: withoutQuery(fmt.Sprintf("%v", err))},
+			slogger.Field{Key: "uri", Value: withoutQuery(req.RequestURI)},
 			slogger.Field{Key: "method", Value: req.Method},
 		).Errorf("ingress: reverse proxy upstream error")
 		if req.Context().Err() == nil && hp.errorObserver != nil {
