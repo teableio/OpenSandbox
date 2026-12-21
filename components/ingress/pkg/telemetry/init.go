@@ -16,6 +16,9 @@ package telemetry
 
 import (
 	"context"
+	"os"
+
+	"go.opentelemetry.io/otel/attribute"
 
 	inttelemetry "github.com/alibaba/opensandbox/internal/telemetry"
 	"github.com/alibaba/opensandbox/internal/version"
@@ -24,8 +27,14 @@ import (
 const serviceName = "opensandbox-ingress"
 
 func Init(ctx context.Context) (shutdown func(context.Context) error, err error) {
+	var attrs []attribute.KeyValue
+	if pod := os.Getenv("INGRESS_POD_NAME"); pod != "" {
+		// Keep cumulative counters and gauges from different replicas separate.
+		attrs = append(attrs, attribute.String("k8s.pod.name", pod))
+	}
 	return inttelemetry.Init(ctx, inttelemetry.Config{
-		ServiceName:     serviceName + "-" + version.Version,
-		RegisterMetrics: registerIngressMetrics,
+		ResourceAttributes: attrs,
+		ServiceName:        serviceName + "-" + version.Version,
+		RegisterMetrics:    registerIngressMetrics,
 	})
 }

@@ -54,6 +54,7 @@ const (
 )
 
 type Proxy struct {
+	downloads            downloadLimiter
 	sandboxProvider      sandbox.Provider
 	mode                 Mode
 	renewIntentPublisher renewintent.Publisher
@@ -93,6 +94,7 @@ func NewProxy(_ context.Context, sandboxProvider sandbox.Provider, mode Mode, re
 		}
 	}
 	return &Proxy{
+		downloads:                 downloadLimiter{limit: options.fileDownloadLimit},
 		sandboxProvider:           sandboxProvider,
 		mode:                      mode,
 		renewIntentPublisher:      renewIntentPublisher,
@@ -146,8 +148,8 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				panicErr = err.Error()
 			}
 			Logger.With(
-				slogger.Field{Key: "error", Value: panicErr},
-				slogger.Field{Key: "uri", Value: r.RequestURI},
+				slogger.Field{Key: "error", Value: withoutQuery(panicErr)},
+				slogger.Field{Key: "uri", Value: withoutQuery(r.RequestURI)},
 				slogger.Field{Key: "host", Value: r.Host},
 				slogger.Field{Key: "method", Value: r.Method},
 			).Errorf("ingress: proxy causes panic")
@@ -196,6 +198,17 @@ func (p *Proxy) handle(sw *statusCapturingResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Keep the slot until the response stream (including any wake replay) ends.
+	if key, limited := p.downloads.key(host, targetURL, r.Method); limited {
+		if !p.downloads.acquire(key) {
+			sw.Header().Set("Retry-After", "5")
+			http.Error(sw, "Too many simultaneous downloads for this file", http.StatusTooManyRequests)
+			sw.outcome = "download_limited"
+			return
+		}
+		defer p.downloads.release(key)
+	}
+
 	if p.renewIntentPublisher != nil && !IsAccessRenewSkip(r.Header) {
 		p.renewIntentPublisher.PublishIntent(host.namespace, host.ingressKey, host.port, host.requestURI)
 	}
@@ -210,9 +223,9 @@ func (p *Proxy) handle(sw *statusCapturingResponseWriter, r *http.Request) {
 	target := sandbox.EndpointTarget{RouteKind: host.routeKind, Namespace: host.namespace, SandboxID: host.ingressKey, Port: host.port}
 
 	Logger.With(
-		slogger.Field{Key: "target", Value: targetURL.String()},
+		slogger.Field{Key: "target", Value: targetURL.Host + targetURL.EscapedPath()},
 		slogger.Field{Key: "client", Value: p.getClientIP(r)},
-		slogger.Field{Key: "uri", Value: r.RequestURI},
+		slogger.Field{Key: "uri", Value: withoutQuery(r.RequestURI)},
 		slogger.Field{Key: "method", Value: r.Method},
 	).Infof("ingress requested")
 

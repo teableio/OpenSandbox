@@ -25,12 +25,21 @@ import (
 type Option func(*proxyOptions)
 
 type proxyOptions struct {
+	fileDownloadLimit         int
 	connectObserver           connectivity.Observer
 	httpConnectionPool        *httpConnectionPoolConfig
 	webSocketMessageSizeLimit int64
 	activity                  activity.Recorder
 	waker                     *wake.Waker
 	fastSandboxNamespace      string
+}
+
+// WithFileDownloadLimit caps simultaneous streams per sandbox file on this replica.
+// A non-positive limit leaves the file service unchanged.
+func WithFileDownloadLimit(limit int) Option {
+	return func(options *proxyOptions) {
+		options.fileDownloadLimit = limit
+	}
 }
 
 type httpConnectionPoolConfig struct {

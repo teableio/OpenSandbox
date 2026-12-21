@@ -162,6 +162,9 @@ func registerIngressMetrics() error {
 		return err
 	}
 
+	if err := registerSocketMemory(); err != nil {
+		return err
+	}
 	return registerConnectivityMetrics()
 }
 

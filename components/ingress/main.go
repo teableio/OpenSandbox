@@ -20,6 +20,8 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -74,6 +76,14 @@ func main() {
 	version.EchoVersion("OpenSandbox Ingress")
 
 	flag.InitFlags()
+	downloadLimit := 0
+	if value := os.Getenv("INGRESS_FILE_DOWNLOADS_PER_PATH"); value != "" {
+		n, err := strconv.Atoi(value)
+		if err != nil || n < 0 {
+			log.Fatal("INGRESS_FILE_DOWNLOADS_PER_PATH must be a non-negative integer")
+		}
+		downloadLimit = n
+	}
 	if err := validateHTTPConnectionPool(flag.HTTPMaxIdleConns, flag.HTTPMaxIdleConnsPerHost, flag.HTTPIdleConnTimeout); err != nil {
 		log.Fatal(err)
 	}
@@ -180,6 +190,7 @@ func main() {
 		DegradedFailureRatio:     flag.NetworkReadinessShadowDegradedFailureRatio,
 	})
 	proxyOptions := []proxy.Option{
+		proxy.WithFileDownloadLimit(downloadLimit),
 		proxy.WithFastSandboxNamespace(flag.FastSandboxNamespace),
 		proxy.WithHTTPConnectionPool(flag.HTTPMaxIdleConns, flag.HTTPMaxIdleConnsPerHost, flag.HTTPIdleConnTimeout),
 	}
